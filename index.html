@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Exam App — Full (Navigator)</title>
+
+  <!-- Chart.js and jsPDF -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#f4f6fa; --card:#fff; --text:#111; --primary:#4f46e5; --muted:#6b7280; --accent:#06b6d4;
+      --nav-size:42px;
+    }
+    body.dark { --bg:#0f1724; --card:#071025; --text:#e6eef8; --primary:#7c83ff; --muted:#94a3b8; --accent:#2dd4bf; }
+    body{font-family:Inter,system-ui,Arial;margin:0;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;}
+    header{background:var(--primary);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:center;position:relative}
+    .menu-btn{position:absolute;left:14px;top:10px;background:#fff;border:none;padding:6px 10px;border-radius:8px;cursor:pointer}
+    #themeToggle{position:absolute;right:14px;top:10px;background:#fff;border:none;padding:6px 10px;border-radius:8px;cursor:pointer;color:var(--primary)}
+    .wrap{max-width:1100px;margin:18px auto;padding:18px;background:var(--card);border-radius:12px;box-shadow:0 8px 28px rgba(16,24,40,0.06)}
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:18px}
+    @media(max-width:980px){ .grid{grid-template-columns:1fr;} .aside{order:2} }
+    input,textarea,select{width:100%;padding:10px;border-radius:8px;border:1px solid #e6e6ee;margin-top:8px;box-sizing:border-box;background:transparent;color:var(--text)}
+    .btn{display:inline-block;padding:10px 14px;border-radius:8px;background:var(--primary);color:#fff;border:none;cursor:pointer}
+    .btn.small{padding:8px 10px;font-size:14px}
+    .mode-btn{background:#eef2ff;border:1px solid #dde;padding:8px 12px;border-radius:8px;cursor:pointer}
+    .option{padding:12px;border-radius:10px;background:rgba(0,0,0,0.03);margin:8px 0;cursor:pointer}
+    .option.active{background:rgba(99,102,241,0.12);border:1px solid rgba(79,70,229,0.12)}
+    .timer{font-weight:700;font-size:20px;color:#ef4444;text-align:center;margin-bottom:8px}
+    .sidebar{position:fixed;left:0;top:0;height:100%;width:0;background:var(--card);overflow:hidden;padding-top:80px;transition:width .22s;box-shadow:2px 0 12px rgba(0,0,0,0.06)}
+    .sidebar a{display:block;padding:12px 18px;text-decoration:none;color:var(--text)}
+    .fade{animation:fadeIn .28s ease}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+    .slide-enter{opacity:0;transform:translateX(18px)} .slide-enter-active{opacity:1;transform:translateX(0);transition:0.28s}
+    .result-box{padding:12px;border-radius:10px;background:rgba(99,102,241,0.06);margin-bottom:12px}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    .small-muted{font-size:13px;color:var(--muted)}
+    .navigator{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+    .nav-btn{width:var(--nav-size);height:var(--nav-size);border-radius:8px;border:none;cursor:pointer;font-weight:700}
+    .nav-normal{background:#e6e6ee;color:#111}
+    .nav-answered{background:#10b981;color:#fff}
+    .nav-current{background:var(--primary);color:#fff;border:2px solid rgba(0,0,0,0.06)}
+    .main-question{min-height:180px}
+    .meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+    footer{max-width:1100px;margin:12px auto;text-align:center;color:var(--muted);font-size:13px}
+  </style>
+</head>
+<body>
+  <header>
+    <button class="menu-btn" id="menuBtn">☰</button>
+    Exam App — Full (Navigator)
+    <button id="themeToggle">Theme</button>
+  </header>
+
+  <div id="sidebar" class="sidebar" aria-hidden="true">
+    <a href="#" id="navHome">🏠 Home</a>
+    <a href="#" id="navAdd">➕ Add Questions</a>
+    <a href="#" id="navImport">📥 Import CSV</a>
+    <a href="#" id="navStored">📚 Stored Questions</a>
+    <a href="#" id="navResults">📊 Results History</a>
+  </div>
+
+  <!-- HOME -->
+  <main id="homeWrap" class="wrap fade">
+    <section id="home">
+      <h1>Welcome</h1>
+      <p class="small-muted">Enter your name (local). Then pick exam length.</p>
+
+      <div style="max-width:680px;margin-top:12px;display:flex;gap:8px;align-items:center">
+        <input id="studentName" placeholder="Enter your name" />
+        <button class="btn" id="loginBtn">Enter</button>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+        <button class="mode-btn" id="start10">10 Questions</button>
+        <button class="mode-btn" id="start20">20 Questions</button>
+        <button class="mode-btn" id="start50">50 Questions</button>
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+        <button class="btn small" id="homeImportBtn" style="background:#10b981">Import CSV</button>
+        <div class="small-muted">Logged user: <span id="currentUser">(none)</span></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- APP -->
+  <section id="appWrap" class="wrap" style="display:none">
+    <div class="grid">
+      <div id="main" class="fade">
+        <!-- dynamic question content injected here -->
+      </div>
+
+      <aside class="aside" style="padding-left:12px">
+        <div>
+          <div class="timer" id="timer">30:00</div>
+          <div class="small-muted">Question <span id="qCount">0</span> / <span id="qTotal">0</span></div>
+          <hr style="margin:12px 0" />
+          <div class="controls" style="margin-bottom:12px">
+            <button class="btn small" id="prevBtn">Previous</button>
+            <button class="btn small" id="nextBtn">Next</button>
+            <button class="btn small" id="finishBtn">Finish</button>
+          </div>
+
+          <div style="margin-top:12px">
+            <div style="font-weight:600;margin-bottom:8px">Import / Export</div>
+            <input id="csvFile" type="file" accept=".csv" style="display:none" />
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <button class="btn" id="importBtn">Import CSV</button>
+              <button class="btn" id="exportQBtn" style="background:var(--accent)">Export Qs</button>
+            </div>
+          </div>
+
+          <!-- Navigator container (populated dynamically) -->
+          <div id="navigatorContainer" style="margin-top:12px">
+            <div style="font-weight:600;margin-bottom:8px">Navigate</div>
+            <div id="qNav" class="navigator"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ADD / EDIT -->
+  <section id="addSection" class="wrap" style="display:none">
+    <h2>Add / Edit Question</h2>
+    <label>Question</label>
+    <textarea id="qText" rows="3"></textarea>
+    <label>Option A</label><input id="optA" />
+    <label>Option B</label><input id="optB" />
+    <label>Option C</label><input id="optC" />
+    <label>Option D</label><input id="optD" />
+    <label>Correct (a/b/c/d)</label><input id="correctOpt" />
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn" id="saveQ">Save Question</button>
+      <button class="btn" id="cancelAdd" style="background:#6b7280">Cancel</button>
+    </div>
+  </section>
+
+  <!-- STORED -->
+  <section id="stored" class="wrap" style="display:none">
+    <h2>Stored Questions</h2>
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button class="clear-all" id="deleteAllBtn">Delete All Questions</button>
+      <button class="btn" id="refreshStored">Refresh</button>
+    </div>
+    <div id="storedList"></div>
+  </section>
+
+  <!-- RESULT -->
+  <section id="resultSection" class="wrap" style="display:none">
+    <h2>Result</h2>
+    <div class="result-box">
+      <h3 id="scoreText">Score: 0 / 0</h3>
+      <div id="message"></div>
+    </div>
+    <canvas id="resultChart" style="max-width:420px;margin-top:10px"></canvas>
+    <div style="margin-top:12px;display:flex;gap:8px">
+      <button class="btn" id="exportPDF">Export Result as PDF</button>
+      <button class="btn" id="backHome" style="background:#6b7280">Back Home</button>
+    </div>
+    <div style="margin-top:16px">
+      <h3>Wrong Questions</h3>
+      <div id="wrongList"></div>
+    </div>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="history" class="wrap" style="display:none">
+    <h2>Results History</h2>
+    <div id="historyList"></div>
+    <div style="margin-top:12px"><button class="btn" id="clearHistoryBtn">Clear History</button></div>
+  </section>
+
+  <footer>Exam App — Local • All data stored in your browser</footer>
+
+  <!-- GLOBAL hidden picker used by import buttons (works from any page) -->
+  <input id="globalCsv" type="file" accept=".csv" style="display:none" />
+
+<script>
+/* ---------- Keys & State ---------- */
+const DB_KEY = 'examQuestions_v2';
+const USER_KEY = 'examCurrentUser_v2';
+const RES_KEY = 'examResults_v2';
+let questions = safeParse(localStorage.getItem(DB_KEY), []);
+let examQuestions = [];
+let answers = {};      // keyed by question index (0-based)
+let curIndex = 0;
+let totalQ = 50;
+let examTimer = null;
+let timeLeft = 30 * 60;
+let chartInstance = null;
+let editingIndex = null; // null -> new, number -> editing
+
+/* ---------- Helpers ---------- */
+function $(id){ return document.getElementById(id); }
+function safeParse(s, fallback){ try{ return s? JSON.parse(s): fallback; } catch(e){ return fallback; } }
+function saveDB(){ localStorage.setItem(DB_KEY, JSON.stringify(questions)); }
+function setUser(name){ if(name) localStorage.setItem(USER_KEY, name); else localStorage.removeItem(USER_KEY); $('currentUser').innerText = localStorage.getItem(USER_KEY) || '(none)'; }
+function currentUser(){ return localStorage.getItem(USER_KEY) || null; }
+function hideAll(){ ['homeWrap','appWrap','addSection','stored','resultSection','history'].forEach(id=>$(id).style.display='none'); }
+function show(id){ hideAll(); $(id).style.display = 'block'; window.scrollTo(0,0); }
+function clamp(n,min,max){ return Math.max(min, Math.min(max,n)); }
+
+/* ---------- CSV parser (handles quoted commas) ---------- */
+function parseCSVText(text){
+  const normalized = text.replace(/\r\n/g,'\n').replace(/\r/g,'\n');
+  const lines = normalized.split('\n');
+  const rows = [];
+  for(let line of lines){
+    if(!line.trim()) continue;
+    const cols = [];
+    let cur = '';
+    let inQuotes = false;
+    for(let i=0;i<line.length;i++){
+      const ch = line[i];
+      if(ch === '"'){
+        if(inQuotes && i+1 < line.length && line[i+1] === '"'){
+          cur += '"'; i++; // escaped quote
+        } else { inQuotes = !inQuotes; }
+      } else if(ch === ',' && !inQuotes){ cols.push(cur); cur = ''; }
+      else { cur += ch; }
+    }
+    cols.push(cur);
+    rows.push(cols);
+  }
+  return rows;
+}
+
+/* ---------- UI wiring ---------- */
+window.addEventListener('load', ()=>{
+  // sidebar toggle
+  $('menuBtn').addEventListener('click', ()=>{ const sb = $('sidebar'); sb.style.width = (sb.style.width === '220px' ? '0' : '220px'); });
+  // nav
+  $('navHome').addEventListener('click', ()=>{ show('homeWrap'); $('sidebar').style.width='0'; });
+  $('navAdd').addEventListener('click', ()=>{ show('addSection'); $('sidebar').style.width='0'; });
+  $('navImport').addEventListener('click', ()=>{ openGlobalCsvPicker(); $('sidebar').style.width='0'; });
+  $('navStored').addEventListener('click', ()=>{ show('stored'); $('sidebar').style.width='0'; renderStored(); });
+  $('navResults').addEventListener('click', ()=>{ show('history'); $('sidebar').style.width='0'; renderHistory(); });
+
+  // theme
+  $('themeToggle').addEventListener('click', ()=> document.body.classList.toggle('dark'));
+
+  // login
+  $('loginBtn').addEventListener('click', ()=> {
+    const name = $('studentName').value.trim();
+    if(!name){ alert('Enter your name'); return; }
+    setUser(name);
+    alert('Welcome, ' + name);
+  });
+
+  // Start exam modes
+  $('start10').addEventListener('click', ()=> startExamWith(10));
+  $('start20').addEventListener('click', ()=> startExamWith(20));
+  $('start50').addEventListener('click', ()=> startExamWith(50));
+
+  // Add question
+  $('saveQ').addEventListener('click', saveQuestion);
+  $('cancelAdd').addEventListener('click', ()=> { editingIndex = null; clearAddForm(); show('homeWrap'); });
+
+  // CSV import/export
+  $('importBtn').addEventListener('click', ()=> openGlobalCsvPicker());
+  $('homeImportBtn').addEventListener('click', ()=> openGlobalCsvPicker());
+  $('exportQBtn').addEventListener('click', exportQuestionsCSV);
+
+  // Exam controls
+  $('prevBtn').addEventListener('click', prevQ);
+  $('nextBtn').addEventListener('click', nextQ);
+  $('finishBtn').addEventListener('click', ()=> {
+    if(!confirm('Finish exam now?')) return;
+    finishExam();
+  });
+
+  // Result controls
+  $('exportPDF').addEventListener('click', exportPDF);
+  $('backHome').addEventListener('click', ()=> show('homeWrap'));
+
+  // history
+  $('clearHistoryBtn').addEventListener('click', ()=>{ if(confirm('Clear all results history?')){ localStorage.removeItem(RES_KEY); renderHistory(); } });
+
+  // stored controls
+  $('deleteAllBtn').addEventListener('click', ()=>{ if(!confirm('Delete ALL stored questions?')) return; questions = []; saveDB(); renderStored(); alert('All questions deleted'); });
+  $('refreshStored').addEventListener('click', ()=> renderStored());
+
+  // global file input handler
+  const globalInput = $('globalCsv');
+  globalInput.addEventListener('change', (ev)=>{
+    const f = ev.target.files[0];
+    if(!f) return;
+    importCSVFile(f);
+    // reset so same file can be selected again later
+    globalInput.value = '';
+  });
+
+  // initialize current user display & stored lists
+  $('currentUser').innerText = currentUser() || '(none)';
+  renderStored();
+  renderHistory();
+  show('homeWrap');
+});
+
+/* ---------- Questions management ---------- */
+function saveQuestion(){
+  const q = $('qText').value.trim();
+  const a = $('optA').value.trim();
+  const b = $('optB').value.trim();
+  const c = $('optC').value.trim();
+  const d = $('optD').value.trim();
+  const correct = ($('correctOpt').value || '').trim().toLowerCase();
+  if(!q||!a||!b||!c||!d||!correct){ alert('Fill all fields'); return; }
+  if(!['a','b','c','d'].includes(correct)){ alert('Correct must be a/b/c/d'); return; }
+
+  if(editingIndex === null){
+    questions.push({ id: Date.now() + Math.random(), q, a, b, c, d, correct });
+    alert('Question added');
+  } else {
+    questions[editingIndex] = { id: questions[editingIndex].id, q, a, b, c, d, correct };
+    alert('Question updated');
+    editingIndex = null;
+  }
+  saveDB();
+  clearAddForm();
+  renderStored();
+  show('stored');
+}
+
+function clearAddForm(){ $('qText').value=''; $('optA').value=''; $('optB').value=''; $('optC').value=''; $('optD').value=''; $('correctOpt').value=''; }
+
+function renderStored(){
+  const list = $('storedList');
+  list.innerHTML = '';
+  if(questions.length === 0){ list.innerHTML = '<p>No questions saved.</p>'; return; }
+  questions.forEach((it, idx) => {
+    const div = document.createElement('div');
+    div.className = 'stored-item';
+    div.innerHTML = `<div><b>Q${idx+1}.</b> ${escapeHtml(it.q)}</div>
+      <div class="small-muted" style="margin-top:8px">A: ${escapeHtml(it.a)} | B: ${escapeHtml(it.b)} | C: ${escapeHtml(it.c)} | D: ${escapeHtml(it.d)} | Correct: ${escapeHtml(it.correct)}</div>
+      <div class="stored-actions">
+        <button class="edit-btn" data-id="${it.id}" data-idx="${idx}">Edit</button>
+        <button class="delete-btn" data-id="${it.id}" data-idx="${idx}">Delete</button>
+      </div>`;
+    list.appendChild(div);
+  });
+
+  // attach actions
+  list.querySelectorAll('.delete-btn').forEach(btn=>{
+    btn.addEventListener('click', (e)=>{
+      const id = e.target.getAttribute('data-id');
+      if(!confirm('Delete this question?')) return;
+      deleteQuestionById(id);
+    });
+  });
+  list.querySelectorAll('.edit-btn').forEach(btn=>{
+    btn.addEventListener('click', (e)=>{
+      const idx = Number(e.target.getAttribute('data-idx'));
+      editQuestion(idx);
+    });
+  });
+
+  // add delete-all button at bottom
+  const delAll = document.createElement('div');
+  delAll.style.marginTop = '12px';
+  delAll.innerHTML = `<button class="clear-all" id="delAllLocal">Delete All Questions</button>`;
+  list.appendChild(delAll);
+  const delAllBtn = $('delAllLocal');
+  if(delAllBtn) delAllBtn.addEventListener('click', ()=>{ if(!confirm('Delete ALL questions?')) return; questions = []; saveDB(); renderStored(); alert('All deleted'); });
+}
+
+function editQuestion(index){
+  const it = questions[index];
+  if(!it) return; editingIndex = index;
+  $('qText').value = it.q; $('optA').value = it.a; $('optB').value = it.b; $('optC').value = it.c; $('optD').value = it.d; $('correctOpt').value = it.correct;
+  show('addSection');
+}
+
+function deleteQuestionById(id){
+  const numeric = id; // keep as string ok
+  questions = questions.filter(q => String(q.id) !== String(numeric));
+  saveDB();
+  renderStored();
+  alert('Question deleted');
+}
+
+/* ---------- CSV import & export (robust) ---------- */
+
+function openGlobalCsvPicker(){
+  $('globalCsv').click();
+}
+
+// Import handler for a File object
+function importCSVFile(file){
+  const reader = new FileReader();
+  reader.onload = e => {
+    try{
+      const rows = parseCSVText(String(e.target.result));
+      let added = 0;
+      for(let i=0;i<rows.length;i++){
+        const cols = rows[i].map(c => String(c).trim());
+        if(cols.length === 0) continue;
+        // Skip header row if it looks like header
+        const firstLower = (cols[0] || '').toLowerCase();
+        if(i === 0 && (firstLower.includes('sl') || firstLower.includes('sl no') || firstLower.includes('question') || firstLower.includes('option'))) {
+          continue;
+        }
+
+        // If first column is a number (Sl No), remove it
+        let working = cols.slice();
+        if(working.length >= 7 && /^\d+$/.test(working[0])) {
+          working = working.slice(1);
+        }
+
+        // We expect at least 6 columns now: question,a,b,c,d,correct
+        if(working.length < 6) {
+          // try to skip if row not well-formed
+          continue;
+        }
+
+        // take last 6 columns just in case of extra columns
+        const last6 = working.slice(Math.max(0, working.length - 6));
+        const [qq, oa, ob, oc, od, ocr] = last6;
+        if(!qq) continue;
+        const correct = (ocr || '').toLowerCase();
+        if(!['a','b','c','d'].includes(correct)) {
+          // Accept uppercase letters too
+          const cUp = (ocr || '').toUpperCase();
+          if(['A','B','C','D'].includes(cUp)) {
+            questions.push({ id: Date.now()+i, q: qq, a: oa, b: ob, c: oc, d: od, correct: cUp.toLowerCase() });
+            added++;
+          } else {
+            // skip invalid correct
+            continue;
+          }
+        } else {
+          questions.push({ id: Date.now()+i, q: qq, a: oa, b: ob, c: oc, d: od, correct });
+          added++;
+        }
+      }
+      saveDB();
+      renderStored();
+      alert('Imported ' + added + ' questions');
+    } catch(ex) {
+      alert('CSV import failed: ' + (ex && ex.message || ex));
+    }
+  };
+  reader.readAsText(file);
+}
+
+// wrapper used by older code (keeps compatibility)
+function importCSV(){
+  openGlobalCsvPicker();
+}
+
+function exportQuestionsCSV(){
+  if(questions.length === 0){ alert('No questions to export'); return; }
+  let csv = 'question,option_a,option_b,option_c,option_d,correct\n';
+  questions.forEach(q=>{ const esc = s => '"'+(String(s||'').replace(/"/g,'""'))+'"'; csv += `${esc(q.q)},${esc(q.a)},${esc(q.b)},${esc(q.c)},${esc(q.d)},${q.correct}\n`; });
+  const blob = new Blob([csv], { type: 'text/csv' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'questions_export.csv'; a.click(); URL.revokeObjectURL(url);
+}
+
+/* ---------- Start exam ---------- */
+function startExamWith(n){
+  if(!currentUser()){
+    alert('Enter your name first');
+    return;
+  }
+  if(questions.length < n){
+    alert('Not enough questions stored. Need ' + n + '. You currently have ' + questions.length);
+    return;
+  }
+  examQuestions = shuffle(questions).slice(0,n);
+  totalQ = n; answers = {}; curIndex = 0; timeLeft = 30*60; renderExam(); show('appWrap'); startTimer();
+}
+function shuffle(arr){ const a = arr.slice(); for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+/* ---------- Navigator rendering ---------- */
+function renderNavigator(){
+  const nav = $('qNav');
+  if(!nav) return;
+  nav.innerHTML = '';
+  for(let i=0;i<totalQ;i++){
+    const btn = document.createElement('button');
+    btn.className = 'nav-btn';
+    if(i === curIndex) btn.classList.add('nav-current');
+    else if(answers[i]) btn.classList.add('nav-answered');
+    else btn.classList.add('nav-normal');
+    btn.innerText = i+1;
+    btn.addEventListener('click', ()=>{ curIndex = i; renderExam(); });
+    nav.appendChild(btn);
+  }
+}
+
+/* ---------- Render exam ---------- */
+function renderExam(){
+  const main = $('main');
+  main.innerHTML = '';
+
+  const q = examQuestions[curIndex];
+  const wrapper = document.createElement('div');
+  wrapper.className = 'fade slide-enter';
+  setTimeout(()=> wrapper.classList.add('slide-enter-active'), 10);
+
+  const html = `<div class="main-question"><h2>Q${curIndex+1}. ${escapeHtml(q.q)}</h2>
+    <div id="opts" style="margin-top:12px">
+      ${optionHtml('a', q.a)}
+      ${optionHtml('b', q.b)}
+      ${optionHtml('c', q.c)}
+      ${optionHtml('d', q.d)}
+    </div></div>
+    <div class="meta"><div class="small-muted">Answered: <strong id="answeredLabel">${answers[curIndex] ? answers[curIndex].toUpperCase() : '—'}</strong></div></div>`;
+
+  wrapper.innerHTML = html;
+  main.appendChild(wrapper);
+  $('qCount').innerText = curIndex+1;
+  $('qTotal').innerText = totalQ;
+
+  const opts = wrapper.querySelectorAll('.option');
+  opts.forEach(opt => {
+    opt.addEventListener('click', ()=> {
+      opts.forEach(o => o.classList.remove('active'));
+      opt.classList.add('active');
+      answers[curIndex] = opt.getAttribute('data-val');
+      playClick();
+      renderNavigator();
+      const lbl = $('answeredLabel'); if(lbl) lbl.innerText = answers[curIndex].toUpperCase();
+    });
+    // restore previous selection if any
+    if(answers[curIndex] && opt.getAttribute('data-val') === answers[curIndex]){
+      opt.classList.add('active');
+    }
+  });
+
+  renderNavigator();
+}
+
+/* ---------- Option HTML ---------- */
+function optionHtml(key, text){
+  return `<div class="option" data-val="${key}"><strong>${key.toUpperCase()}.</strong> ${escapeHtml(text || '')}</div>`;
+}
+
+/* ---------- Navigation helpers ---------- */
+function nextQ(){ if(curIndex < totalQ - 1){ curIndex++; renderExam(); } else { if(confirm('This is the last question. Finish exam?')) finishExam(); } }
+function prevQ(){ if(curIndex > 0){ curIndex--; renderExam(); } }
+
+/* ---------- Timer ---------- */
+function startTimer(){
+  clearInterval(examTimer);
+  $('timer').innerText = formatTime(timeLeft);
+  examTimer = setInterval(()=> {
+    timeLeft--;
+    $('timer').innerText = formatTime(timeLeft);
+    if(timeLeft <= 0){ clearInterval(examTimer); finishExam(); }
+    if(timeLeft % 60 === 0) playTick();
+  }, 1000);
+}
+function formatTime(s){ const m = Math.floor(s/60); const sec = s % 60; return String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0'); }
+
+/* ---------- Finish & Results ---------- */
+function finishExam(){
+  clearInterval(examTimer);
+  let score = 0;
+  const wrongs = [];
+  for(let i=0;i<examQuestions.length;i++){
+    const q = examQuestions[i];
+    const ans = answers[i];
+    if(ans && String(ans).toLowerCase() === String(q.correct).toLowerCase()){
+      score++;
+    } else {
+      wrongs.push({ index: i+1, question: q.q, your: ans || 'Not answered', correct: q.correct });
+    }
+  }
+  renderResults(score, totalQ, wrongs);
+  // save history
+  const history = safeParse(localStorage.getItem(RES_KEY), []);
+  history.push({ user: currentUser() || '(none)', score, total: totalQ, date: new Date().toISOString(), wrongs });
+  localStorage.setItem(RES_KEY, JSON.stringify(history));
+}
+
+function renderResults(score, total, wrongs){
+  show('resultSection');
+  $('scoreText').innerText = 'Score: ' + score + ' / ' + total;
+  $('message').innerText = (score >= Math.ceil(total * 0.5)) ? 'Very Good!' : 'Review your mistakes';
+  // chart
+  const ctx = $('resultChart').getContext('2d');
+  if(chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type: 'pie',
+    data: { labels: ['Correct','Wrong'], datasets: [{ data: [score, total - score], backgroundColor: [getComputedStyle(document.body).getPropertyValue('--primary').trim() || '#4f46e5', '#ef4444'] }] },
+    options: { responsive: true }
+  });
+  // wrong list
+  const w = $('wrongList');
+  w.innerHTML = '';
+  if(wrongs.length === 0){ w.innerHTML = '<div>All correct — great job!</div>'; }
+  else {
+    wrongs.forEach(item => {
+      const d = document.createElement('div');
+      d.style.padding = '10px';
+      d.style.borderBottom = '1px solid #eee';
+      d.innerHTML = `<b>Q${item.index}.</b> ${escapeHtml(item.question)}<div class="small-muted">Your: ${escapeHtml(item.your)} | Correct: ${escapeHtml(item.correct)}</div>`;
+      w.appendChild(d);
+    });
+  }
+}
+
+/* ---------- Export PDF ---------- */
+async function exportPDF(){
+  try{
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    doc.setFontSize(16);
+    doc.text('Exam Result', 14, 20);
+    doc.setFontSize(12);
+    doc.text($('scoreText').innerText, 14, 34);
+    const history = safeParse(localStorage.getItem(RES_KEY), []);
+    const last = history[history.length - 1];
+    let y = 44;
+    if(last && last.wrongs){
+      last.wrongs.forEach(w => {
+        const lines = doc.splitTextToSize(w.question, 180);
+        doc.text(lines, 14, y);
+        y += lines.length * 6;
+        doc.text(`Your: ${w.your} | Correct: ${w.correct}`, 14, y);
+        y += 8;
+        if(y > 260){ doc.addPage(); y = 20; }
+      });
+    }
+    doc.save('result.pdf');
+  } catch(e){
+    alert('PDF export failed: ' + (e && e.message || e));
+  }
+}
+
+/* ---------- History ---------- */
+function renderHistory(){
+  const list = $('historyList');
+  list.innerHTML = '';
+  const history = safeParse(localStorage.getItem(RES_KEY), []);
+  if(history.length === 0){ list.innerHTML = '<p>No results yet.</p>'; return; }
+  history.slice().reverse().forEach((h, idx) => {
+    const div = document.createElement('div');
+    div.style.padding = '10px';
+    div.style.borderBottom = '1px solid #eee';
+    div.innerHTML = `<b>${h.user}</b> — ${h.score}/${h.total} — <span class="small-muted">${new Date(h.date).toLocaleString()}</span>`;
+    list.appendChild(div);
+  });
+}
+
+/* ---------- Utility functions ---------- */
+function escapeHtml(s){ if(s === undefined || s === null) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* ---------- Sound (small WebAudio beeps) ---------- */
+function playTick(){ try{ const ctx = new (window.AudioContext || window.webkitAudioContext)(); const o = ctx.createOscillator(); const g = ctx.createGain(); o.type = 'sine'; o.frequency.value = 880; g.gain.value = 0.0009; o.connect(g); g.connect(ctx.destination); o.start(); setTimeout(()=>{ o.stop(); ctx.close(); }, 60); }catch(e){} }
+function playClick(){ try{ const ctx = new (window.AudioContext || window.webkitAudioContext)(); const o = ctx.createOscillator(); const g = ctx.createGain(); o.type = 'square'; o.frequency.value = 660; g.gain.value = 0.002; o.connect(g); g.connect(ctx.destination); o.start(); setTimeout(()=>{ o.stop(); ctx.close(); }, 60); }catch(e){} }
+
+/* ---------- Init: show home ---------- */
+$('currentUser').innerText = currentUser() || '(none)';
+renderStored();
+renderHistory();
+show('homeWrap');
+</script>
+</body>
+</html>
